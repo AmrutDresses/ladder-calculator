@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Zerodha Ladder Calculator</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 20px; background-color: #f0f2f5; color: #1a1a1b; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        h2 { color: #387ed1; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .input-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 25px; background: #f8f9fa; padding: 20px; border-radius: 8px; }
+        .input-field { display: flex; flex-direction: column; }
+        label { font-weight: 600; margin-bottom: 8px; font-size: 0.85rem; color: #555; }
+        input { padding: 12px; border: 1px solid #ced4da; border-radius: 6px; font-size: 1rem; transition: border 0.3s; }
+        input:focus { border-color: #387ed1; outline: none; }
+        button { grid-column: 1 / -1; padding: 15px; background-color: #387ed1; color: white; border: none; border-radius: 6px; cursor: pointer; font-size: 1.1rem; font-weight: bold; margin-top: 10px; }
+        button:hover { background-color: #2a62a3; }
+        
+        .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 25px; }
+        .summary-card { background: #fff; border: 1px solid #e1e4e8; padding: 15px; border-radius: 8px; text-align: center; border-top: 4px solid #387ed1; }
+        .summary-card h4 { margin: 0 0 10px 0; font-size: 0.9rem; color: #666; text-transform: uppercase; }
+        .summary-card p { margin: 0; font-size: 1.4rem; font-weight: bold; color: #1a1a1b; }
+        .highlight { color: #d9534f; } /* For percentage drop */
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.95rem; }
+        th, td { border: 1px solid #eee; padding: 12px; text-align: right; }
+        th { background-color: #387ed1; color: white; text-align: center; font-weight: 500; }
+        tr:nth-child(even) { background-color: #f9f9f9; }
+        tr:hover { background-color: #f1f4f8; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🎯 Ladder Strategy Calculator</h2>
+    
+    <div class="input-group">
+        <div class="input-field">
+            <label>LTP (Current Price)</label>
+            <input type="number" id="price" value="1000" step="0.05">
+        </div>
+        <div class="input-field">
+            <label>Dip Percentage (%)</label>
+            <input type="number" id="dip" value="1.0" step="0.1">
+        </div>
+        <div class="input-field">
+            <label>Quantity per Step</label>
+            <input type="number" id="qty" value="10">
+        </div>
+        <div class="input-field">
+            <label>Total Cycles (Steps)</label>
+            <input type="number" id="cycles" value="5">
+        </div>
+        <button onclick="calculate()">Generate Result</button>
+    </div>
+
+    <div id="resultsArea" style="display:none;">
+        <div class="summary-grid">
+            <div class="summary-card">
+                <h4>Total Quantity</h4>
+                <p id="sumQty">-</p>
+            </div>
+            <div class="summary-card">
+                <h4>Total Invested</h4>
+                <p id="sumInvested">-</p>
+            </div>
+            <div class="summary-card">
+                <h4>LTP vs Avg Diff %</h4>
+                <p id="sumDiff" class="highlight">-</p>
+            </div>
+        </div>
+
+        <table id="ladderTable">
+            <thead>
+                <tr>
+                    <th>Step</th>
+                    <th>Trigger Price</th>
+                    <th>Qty</th>
+                    <th>Total Qty</th>
+                    <th>Running Avg</th>
+                    <th>Total Invested</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+function calculate() {
+    const basePrice = parseFloat(document.getElementById('price').value);
+    const dipPct = parseFloat(document.getElementById('dip').value);
+    const qtyPerStep = parseInt(document.getElementById('qty').value);
+    const totalSteps = parseInt(document.getElementById('cycles').value);
+
+    let totalQty = 0;
+    let totalCost = 0;
+    let tableHtml = '';
+
+    for (let step = 1; step <= totalSteps; step++) {
+        // Calculation logic matching your script
+        let rawPrice = basePrice * (1 - (dipPct * step / 100));
+        let triggerPrice = Math.round(rawPrice * 20) / 20;
+        
+        let stepCost = triggerPrice * qtyPerStep;
+        totalQty += qtyPerStep;
+        totalCost += stepCost;
+        let runningAvg = totalCost / totalQty;
+
+        tableHtml += `<tr>
+            <td style="text-align:center">${step}</td>
+            <td>₹${triggerPrice.toFixed(2)}</td>
+            <td>${qtyPerStep}</td>
+            <td>${totalQty}</td>
+            <td style="font-weight:bold; color: #2e7d32;">₹${runningAvg.toFixed(2)}</td>
+            <td>₹${totalCost.toLocaleString(undefined, {minimumFractionDigits: 2})}</td>
+        </tr>`;
+    }
+
+    const finalAvg = totalCost / totalQty;
+    const percDiff = (((basePrice - finalAvg) / basePrice) * 100).toFixed(2);
+
+    // Update Summary Cards
+    document.getElementById('sumQty').innerText = totalQty;
+    document.getElementById('sumInvested').innerText = `₹${totalCost.toLocaleString(undefined, {minimumFractionDigits: 2})}`;
+    document.getElementById('sumDiff').innerText = `${percDiff}% Lower`;
+
+    // Update Table
+    document.getElementById('tableBody').innerHTML = tableHtml;
+    document.getElementById('resultsArea').style.display = 'block';
+}
+</script>
+
+</body>
+</html>
